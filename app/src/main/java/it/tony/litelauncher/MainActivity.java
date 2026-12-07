@@ -239,6 +239,26 @@ public class MainActivity extends Activity {
     private boolean idle = false;
     private View dimView;
     private View idleLayer;
+
+    // canali TV preferiti
+    private LinearLayout chRow;
+    private LinearLayout chBox;
+    private boolean chOn = true;
+    private List<Channels.Channel> allChannels = new ArrayList<>();
+    private TextView clockView;
+    private TextView idleClock;
+
+    // aspetto
+    private Effects.FallView fall;
+    private int seasonPref = -1;      // -1 automatico, 0 spento, 1..4 stagione fissa
+    private boolean accentOn = true;
+    private boolean shineOn = true;
+    private int fontIdx = 0;
+    private int accent = Color.WHITE;
+    private final Set<GradientDrawable> rings =
+            Collections.newSetFromMap(new java.util.WeakHashMap<GradientDrawable, Boolean>());
+    private final Set<GradientDrawable> glassRings =
+            Collections.newSetFromMap(new java.util.WeakHashMap<GradientDrawable, Boolean>());
     private final Runnable idleRun = this::enterIdle;
 
     private int openIdx = -1;
@@ -257,6 +277,7 @@ public class MainActivity extends Activity {
         public void run() {
             updateGreeting();
             if (sky != null) sky.invalidate();
+            applyLook();
             refreshWeather(false);
             handler.postDelayed(this, 60_000);
         }
@@ -272,6 +293,12 @@ public class MainActivity extends Activity {
         cwOn = prefs.getBoolean("cw_on", true);
         recOn = prefs.getBoolean("rec_on", true);
         idleMin = prefs.getInt("idle_min", 5);
+        chOn = prefs.getBoolean("ch_on", true);
+        seasonPref = prefs.getInt("season", -1);
+        accentOn = prefs.getBoolean("accent_on", true);
+        shineOn = prefs.getBoolean("shine_on", true);
+        fontIdx = prefs.getInt("clock_font", 0);
+        accent = currentAccent();
         loadFolders();
         loadFavs();
         buildUi();
@@ -298,6 +325,9 @@ public class MainActivity extends Activity {
         startWatchNext();
         buildRecents();
         scheduleIdle();
+        applyLook();
+        if (fall != null) fall.setRunning(true);
+        loadChannels();
     }
 
     @Override
@@ -306,6 +336,7 @@ public class MainActivity extends Activity {
         stopWatchNext();
         handler.removeCallbacks(idleRun);
         if (idle) exitIdle(false);
+        if (fall != null) fall.setRunning(false);
         super.onPause();
     }
 
@@ -401,6 +432,9 @@ public class MainActivity extends Activity {
         sky = new SkyView(this);
         sky.setSun(prefs.getInt("sr", 7 * 60), prefs.getInt("ss", 18 * 60));
         root.addView(sky, new FrameLayout.LayoutParams(-1, -1));
+        // neve, petali, lucciole o foglie davanti al paesaggio
+        fall = new Effects.FallView(this);
+        root.addView(fall, new FrameLayout.LayoutParams(-1, -1));
         // velo scuro della modalità quadro (più scuro la sera)
         dimView = new View(this);
         dimView.setBackgroundColor(Color.BLACK);
@@ -452,7 +486,8 @@ public class MainActivity extends Activity {
         time.setFormat12Hour("HH:mm");
         time.setTextColor(Color.WHITE);
         time.setTextSize(TypedValue.COMPLEX_UNIT_SP, 150);
-        time.setTypeface(Typeface.create("sans-serif-thin", Typeface.NORMAL));
+        time.setTypeface(Effects.clockFont(this, fontIdx));
+        clockView = time;
         time.setIncludeFontPadding(false);
         time.setLetterSpacing(-0.02f);
         // effetto vetro: sfumatura dal bianco pieno al bianco trasparente
@@ -465,6 +500,30 @@ public class MainActivity extends Activity {
             }
         });
         left.addView(time, new LinearLayout.LayoutParams(-2, -2));
+
+        // canali preferiti: riga compatta sotto l'orologio
+        chRow = new LinearLayout(this);
+        chRow.setOrientation(LinearLayout.HORIZONTAL);
+        chRow.setGravity(Gravity.CENTER_VERTICAL);
+        chRow.setClipChildren(false);
+        chRow.setVisibility(View.GONE);
+        HorizontalScrollView chScroll = new HorizontalScrollView(this);
+        chScroll.setHorizontalScrollBarEnabled(false);
+        chScroll.setOverScrollMode(View.OVER_SCROLL_NEVER);
+        chScroll.setClipChildren(false);
+        chScroll.setClipToPadding(false);
+        chScroll.setPadding(dp(6), dp(6), dp(12), dp(6));
+        chBox = new LinearLayout(this);
+        chBox.setOrientation(LinearLayout.HORIZONTAL);
+        chBox.setClipChildren(false);
+        chScroll.addView(chBox, new FrameLayout.LayoutParams(-2, -2));
+        FrameLayout chClip = new FrameLayout(this);
+        chClip.setClipChildren(true);
+        chClip.addView(chScroll, new FrameLayout.LayoutParams(-1, -2));
+        chRow.addView(chClip, new LinearLayout.LayoutParams(-1, -2));
+        LinearLayout.LayoutParams chlp = new LinearLayout.LayoutParams(-1, -2);
+        chlp.topMargin = dp(2);
+        left.addView(chRow, chlp);
 
         // colonna destra: icone rotonde e, sotto, la fila "Continua a guardare"
         LinearLayout right = new LinearLayout(this);
@@ -586,7 +645,8 @@ public class MainActivity extends Activity {
         itime.setFormat12Hour("HH:mm");
         itime.setTextColor(Color.WHITE);
         itime.setTextSize(TypedValue.COMPLEX_UNIT_SP, 200);
-        itime.setTypeface(Typeface.create("sans-serif-thin", Typeface.NORMAL));
+        itime.setTypeface(Effects.clockFont(this, fontIdx));
+        idleClock = itime;
         itime.setIncludeFontPadding(false);
         itime.setLetterSpacing(-0.02f);
         itime.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> {
@@ -686,6 +746,7 @@ public class MainActivity extends Activity {
         updateGreeting();
         root.getViewTreeObserver().addOnGlobalFocusChangeListener((oldF, newF) -> {
             if (oldF != null && newF != null && System.currentTimeMillis() > muteTicksUntil) play(sTick);
+            if (newF != null && shineOn && newF.getStateListAnimator() != null) shine(newF);
         });
     }
 
@@ -726,8 +787,9 @@ public class MainActivity extends Activity {
         normal.setCornerRadius(radius);
         GradientDrawable focused = new GradientDrawable();
         focused.setColor(0x4DFFFFFF);
-        focused.setStroke(dp(1), 0x8CFFFFFF);
+        focused.setStroke(dp(2), glassStroke());
         focused.setCornerRadius(radius);
+        glassRings.add(focused);
         StateListDrawable bg = new StateListDrawable();
         bg.setEnterFadeDuration(150);
         bg.setExitFadeDuration(150);
@@ -1110,8 +1172,9 @@ public class MainActivity extends Activity {
 
         GradientDrawable border = new GradientDrawable();
         border.setColor(Color.TRANSPARENT);
-        border.setStroke(dp(3), Color.WHITE);
+        border.setStroke(dp(3), accent);
         border.setCornerRadius(radius);
+        rings.add(border);
         if (ring) {
             StateListDrawable fg = new StateListDrawable();
             fg.addState(new int[]{android.R.attr.state_focused}, border);
@@ -1799,6 +1862,245 @@ public class MainActivity extends Activity {
     }
 
 
+
+    // ------------------------------------------------------------------ aspetto
+
+    private int currentAccent() {
+        if (!accentOn) return Color.WHITE;
+        return Effects.accent(Effects.minuteNow(), prefs.getInt("sr", 7 * 60), prefs.getInt("ss", 18 * 60));
+    }
+
+    private int glassStroke() {
+        return accentOn ? (accent & 0x00FFFFFF) | 0xD9000000 : 0x8CFFFFFF;
+    }
+
+    /** Aggiorna colore della selezione e stagione del paesaggio (ogni minuto e al ritorno sulla Home). */
+    private void applyLook() {
+        int a = currentAccent();
+        if (a != accent) {
+            accent = a;
+            for (GradientDrawable g : new ArrayList<>(rings)) {
+                if (g != null) g.setStroke(dp(3), accent);
+            }
+            int gs = glassStroke();
+            for (GradientDrawable g : new ArrayList<>(glassRings)) {
+                if (g != null) g.setStroke(dp(2), gs);
+            }
+            if (getCurrentFocus() != null) getCurrentFocus().invalidate();
+        }
+        int season = Effects.season(seasonPref);
+        if (sky != null) sky.setSeason(season);
+        if (fall != null) {
+            int m = Effects.minuteNow();
+            int sr = prefs.getInt("sr", 7 * 60), ss = prefs.getInt("ss", 18 * 60);
+            fall.setSeason(season, m < sr - 20 || m > ss + 20);
+        }
+    }
+
+    /** Lampo di luce che attraversa la scheda appena selezionata. */
+    private void shine(final View v) {
+        if (v.getWidth() <= 0 || v.getHeight() <= 0) return;
+        Object old = v.getTag(R.id.shine_tag);
+        if (old instanceof Effects.ShineDrawable) v.getOverlay().remove((Drawable) old);
+        float radius = Math.min(v.getHeight() / 2f, dp(18));
+        final Effects.ShineDrawable d = new Effects.ShineDrawable(radius);
+        d.setBounds(0, 0, v.getWidth(), v.getHeight());
+        v.getOverlay().add(d);
+        v.setTag(R.id.shine_tag, d);
+        android.animation.ValueAnimator va = android.animation.ValueAnimator.ofFloat(0f, 1f);
+        va.setStartDelay(120);
+        va.setDuration(650);
+        va.setInterpolator(new android.view.animation.AccelerateDecelerateInterpolator());
+        va.addUpdateListener(an -> d.setProgress((Float) an.getAnimatedValue()));
+        va.addListener(new android.animation.AnimatorListenerAdapter() {
+            @Override
+            public void onAnimationEnd(Animator animation) {
+                v.getOverlay().remove(d);
+                if (v.getTag(R.id.shine_tag) == d) v.setTag(R.id.shine_tag, null);
+            }
+        });
+        va.start();
+    }
+
+    private void setClockFont(int idx) {
+        fontIdx = idx;
+        prefs.edit().putInt("clock_font", idx).apply();
+        Typeface tf = Effects.clockFont(this, idx);
+        if (clockView != null) clockView.setTypeface(tf);
+        if (idleClock != null) idleClock.setTypeface(tf);
+    }
+
+    // ------------------------------------------------------------------ canali TV
+
+    private void loadChannels() {
+        if (!chOn || !WatchNext.granted(this)) {
+            showChannels(null);
+            return;
+        }
+        loader.execute(() -> {
+            final List<Channels.Channel> list = Channels.load(this);
+            runOnUiThread(() -> {
+                if (isFinishing() || isDestroyed()) return;
+                allChannels = list != null ? list : new ArrayList<Channels.Channel>();
+                showChannels(list);
+            });
+        });
+    }
+
+    /** I canali scelti (id); la prima volta i primi sette per numero (Rai 1 … La7). */
+    private List<Long> chosenChannels() {
+        List<Long> out = new ArrayList<>();
+        String raw = prefs.getString("ch_favs", null);
+        if (raw == null) {
+            for (Channels.Channel c : allChannels) {
+                if (c.sortKey >= 1 && c.sortKey <= 9 && out.size() < 7) out.add(c.id);
+            }
+            if (!out.isEmpty()) saveChosen(out);
+            return out;
+        }
+        for (String x : raw.split(",")) {
+            try {
+                if (!x.isEmpty()) out.add(Long.parseLong(x));
+            } catch (NumberFormatException ignored) {
+            }
+        }
+        return out;
+    }
+
+    private void saveChosen(List<Long> ids) {
+        prefs.edit().putString("ch_favs", android.text.TextUtils.join(",", ids)).apply();
+    }
+
+    private Channels.Channel channelById(long id) {
+        for (Channels.Channel c : allChannels) if (c.id == id) return c;
+        return null;
+    }
+
+    private void showChannels(List<Channels.Channel> list) {
+        if (chBox == null) return;
+        String focused = null;
+        View f = getCurrentFocus();
+        if (f != null && f.getParent() == chBox && f.getTag() instanceof String) focused = (String) f.getTag();
+
+        List<Channels.Channel> show = new ArrayList<>();
+        if (chOn && list != null) {
+            for (long id : chosenChannels()) {
+                Channels.Channel c = channelById(id);
+                if (c != null) show.add(c);
+            }
+        }
+        muteTicks(300);
+        chBox.removeAllViews();
+        boolean vis = !show.isEmpty();
+        chRow.setVisibility(vis ? View.VISIBLE : View.GONE);
+        // con la riga dei canali l'orologio si rimpicciolisce per fare spazio
+        if (clockView != null) clockView.setTextSize(TypedValue.COMPLEX_UNIT_SP, vis ? 104 : 150);
+        View toFocus = null;
+        for (int i = 0; i < show.size(); i++) {
+            View chip = channelChip(show.get(i));
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-2, dp(38));
+            if (i > 0) lp.leftMargin = dp(10);
+            chBox.addView(chip, lp);
+            if (("ch:" + show.get(i).id).equals(focused)) toFocus = chip;
+        }
+        if (toFocus != null) toFocus.requestFocus();
+        else if (focused != null && chBox.getChildCount() > 0) chBox.getChildAt(0).requestFocus();
+        else if (focused != null && !folders.isEmpty()) focusFolder(0);
+    }
+
+    private View channelChip(final Channels.Channel c) {
+        LinearLayout chip = new LinearLayout(this);
+        chip.setOrientation(LinearLayout.HORIZONTAL);
+        chip.setGravity(Gravity.CENTER_VERTICAL);
+        chip.setPadding(dp(6), 0, dp(14), 0);
+        styleGlass(chip, dp(19), 0x141824, false);
+        chip.setTag("ch:" + c.id);
+        chip.setContentDescription("Canale " + c.number + " " + c.name);
+
+        TextView num = text(13, Color.WHITE);
+        num.setText(c.number.isEmpty() ? "TV" : c.number);
+        num.setTypeface(Typeface.DEFAULT_BOLD);
+        num.setGravity(Gravity.CENTER);
+        num.setIncludeFontPadding(false);
+        GradientDrawable nb = new GradientDrawable();
+        nb.setColor(0x33FFFFFF);
+        nb.setCornerRadius(dp(13));
+        num.setBackground(nb);
+        num.setMinWidth(dp(26));
+        num.setPadding(dp(6), 0, dp(6), 0);
+        LinearLayout.LayoutParams nlp = new LinearLayout.LayoutParams(-2, dp(26));
+        nlp.rightMargin = dp(8);
+        chip.addView(num, nlp);
+
+        TextView t = text(14, Color.WHITE);
+        t.setText(c.name);
+        t.setSingleLine(true);
+        t.setMaxWidth(dp(130));
+        t.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        chip.addView(t);
+
+        chip.setOnClickListener(v -> {
+            play(sClick);
+            if (!safeStart(Channels.intent(c.id))) launchTv();
+        });
+        chip.setOnLongClickListener(v -> {
+            String[] opts = {"Guarda", "Sposta a sinistra", "Sposta a destra", "Togli dalla riga", "Scegli i canali…"};
+            dialog().setTitle(c.number + "  " + c.name).setItems(opts, (d, w) -> {
+                List<Long> ids = chosenChannels();
+                int i = ids.indexOf(c.id);
+                if (w == 0) {
+                    if (!safeStart(Channels.intent(c.id))) launchTv();
+                } else if (w == 1 && i > 0) {
+                    Collections.swap(ids, i, i - 1);
+                    saveChosen(ids);
+                    showChannels(allChannels);
+                } else if (w == 2 && i >= 0 && i < ids.size() - 1) {
+                    Collections.swap(ids, i, i + 1);
+                    saveChosen(ids);
+                    showChannels(allChannels);
+                } else if (w == 3 && i >= 0) {
+                    ids.remove(i);
+                    saveChosen(ids);
+                    showChannels(allChannels);
+                } else if (w == 4) {
+                    chooseChannels();
+                }
+            }).show();
+            return true;
+        });
+        return chip;
+    }
+
+    /** Elenco di tutti i canali con spunta: quelli spuntati vanno nella riga, in ordine di numero. */
+    private void chooseChannels() {
+        if (allChannels.isEmpty()) {
+            toast(WatchNext.granted(this) ? "Il TV non ha condiviso nessun canale"
+                    : "Serve il permesso «Elenchi TV»: lo trovi nel menu ‹");
+            return;
+        }
+        final List<Long> chosen = chosenChannels();
+        String[] labels = new String[allChannels.size()];
+        final boolean[] checked = new boolean[labels.length];
+        for (int i = 0; i < labels.length; i++) {
+            Channels.Channel c = allChannels.get(i);
+            labels[i] = (c.number.isEmpty() ? "" : c.number + "   ") + c.name;
+            checked[i] = chosen.contains(c.id);
+        }
+        dialog().setTitle("Canali nella riga")
+                .setMultiChoiceItems(labels, checked, (d, w, on) -> checked[w] = on)
+                .setPositiveButton("Salva", (d, x) -> {
+                    List<Long> keep = new ArrayList<>();
+                    Set<Long> wanted = new HashSet<>();
+                    for (int i = 0; i < checked.length; i++) if (checked[i]) wanted.add(allChannels.get(i).id);
+                    for (long id : chosen) if (wanted.remove(id)) keep.add(id);   // l'ordine scelto resta
+                    for (Channels.Channel c : allChannels) if (wanted.contains(c.id)) keep.add(c.id);
+                    saveChosen(keep);
+                    showChannels(allChannels);
+                })
+                .setNegativeButton("Annulla", null)
+                .show();
+    }
+
     // ------------------------------------------------------------------ ingressi
 
     private void registerInputCallback() {
@@ -2407,6 +2709,53 @@ public class MainActivity extends Activity {
             startIdleNow();
         });
 
+        drawerSection("Canali TV");
+        final int chIdx = i;
+        drawerRow(i++, "📺", "Riga Canali", chOn ? "Attiva · sotto l'orologio" : "Spenta", () -> {
+            chOn = !chOn;
+            prefs.edit().putBoolean("ch_on", chOn).apply();
+            loadChannels();
+            buildDrawer(chIdx);
+        });
+        drawerRow(i++, "✅", "Scegli i canali", allChannels.isEmpty() ? "Nessun canale letto dal TV"
+                : allChannels.size() + " canali disponibili", () -> {
+            closeDrawerNow();
+            chooseChannels();
+        });
+
+        drawerSection("Aspetto");
+        final int seaIdx = i;
+        String seaDetail = seasonPref < 0 ? "Automatico · ora " + Effects.SEASON_NAMES[Effects.seasonNow()].toLowerCase(Locale.ITALIAN)
+                : Effects.SEASON_NAMES[seasonPref];
+        drawerRow(i++, "❄️", "Paesaggio delle stagioni", seaDetail, () -> {
+            // automatico → inverno → primavera → estate → autunno → spento → automatico
+            int[] order = {-1, Effects.WINTER, Effects.SPRING, Effects.SUMMER, Effects.AUTUMN, Effects.OFF};
+            int k = 0;
+            while (k < order.length && order[k] != seasonPref) k++;
+            seasonPref = order[(k + 1) % order.length];
+            prefs.edit().putInt("season", seasonPref).apply();
+            applyLook();
+            buildDrawer(seaIdx);
+        });
+        final int accIdx = i;
+        drawerRow(i++, "🎨", "Colore della selezione", accentOn ? "Segue l'ora del giorno" : "Bianco", () -> {
+            accentOn = !accentOn;
+            prefs.edit().putBoolean("accent_on", accentOn).apply();
+            applyLook();
+            buildDrawer(accIdx);
+        });
+        final int shIdx = i;
+        drawerRow(i++, "💫", "Riflesso sulla selezione", shineOn ? "Attivo" : "Spento", () -> {
+            shineOn = !shineOn;
+            prefs.edit().putBoolean("shine_on", shineOn).apply();
+            buildDrawer(shIdx);
+        });
+        final int fIdx = i;
+        drawerRow(i++, "🔤", "Carattere dell'orologio", Effects.FONT_NAMES[fontIdx % Effects.FONT_NAMES.length], () -> {
+            setClockFont((fontIdx + 1) % Effects.FONT_NAMES.length);
+            buildDrawer(fIdx);
+        });
+
         drawerSection("Continua a guardare");
         final int cwIdx = i;
         cwRowIdx = i;
@@ -2554,6 +2903,22 @@ public class MainActivity extends Activity {
         private Bitmap scene, frame;
         private int frameMinute = -1;
         private final Rect dst = new Rect();
+        private int season = Effects.OFF;
+
+        void setSeason(int s) {
+            if (s == season) return;
+            season = s;
+            frameMinute = -1;
+            invalidate();
+        }
+
+        int sunrise() {
+            return srMin;
+        }
+
+        int sunset() {
+            return ssMin;
+        }
 
         SkyView(Context c) {
             super(c);
@@ -2686,14 +3051,25 @@ public class MainActivity extends Activity {
                     {1.3f, hz - h * 0.05f, h * 0.34f, 0.35f},
                     {4.1f, hz - h * 0.01f, h * 0.22f, 0.62f},
                     {7.7f, hz + 1, h * 0.12f, 0.86f}};
-            for (float[] l : layers) {
+            for (int li = 0; li < layers.length; li++) {
+                float[] l = layers[li];
                 android.graphics.Path path = new android.graphics.Path();
                 path.moveTo(0, hz + 2);
-                for (int x = 0; x <= w; x += 2) path.lineTo(x, ridge(x / (float) w, l[0], l[1], l[2]));
+                float[] ry = new float[w / 2 + 1];
+                for (int x = 0; x <= w; x += 2) {
+                    ry[x / 2] = ridge(x / (float) w, l[0], l[1], l[2]);
+                    path.lineTo(x, ry[x / 2]);
+                }
                 path.lineTo(w, hz + 2);
                 path.close();
                 paint.setColor(lerp(bottom, dark, l[3]));
                 c.drawPath(path, paint);
+                // inverno: neve sulle cime delle due catene più lontane
+                if (season == Effects.WINTER && li < 2) {
+                    int snow = lerp(0xFFF4F7FF, bottom, li == 0 ? 0.30f : 0.45f);
+                    snow = lerp(snow, dark, night * 0.55f + l[3] * 0.25f);
+                    Effects.snowCaps(c, w, ry, l[1] - l[2] * (li == 0 ? 0.55f : 0.70f), snow);
+                }
             }
 
             // lago: base scura + riflesso capovolto + velatura

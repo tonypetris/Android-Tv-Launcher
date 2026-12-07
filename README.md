@@ -12,6 +12,11 @@ Spegni e Riavvia. In alto a destra la fila **Continua a guardare** riprende film
 - **Home**: torna alla prima app
 - **Sorgenti HDMI**: gli ingressi del TV compaiono come app (la prima volta nella cartella Visione TV).
   Mettili nei Preferiti per passare a una console o a un decoder con un solo OK; sono anche nel menu laterale.
+- **Canali TV**: sotto l'orologio i tuoi canali preferiti (all'inizio Rai 1 … La7); un OK e il TV si sintonizza.
+  Si scelgono dal menu laterale o tenendo premuto OK su un canale.
+- **Aspetto** (menu laterale): paesaggio delle stagioni (neve d'inverno, petali in primavera, lucciole d'estate,
+  foglie in autunno), colore della selezione che segue l'ora, riflesso sulla scheda selezionata e carattere
+  dell'orologio (Sottile, Arrotondato, Leggero, Elegante, Stretto). Il carattere Arrotondato è Quicksand (licenza OFL).
 - **Recenti**: sopra i Preferiti le ultime app aperte (tranne quelle già nei Preferiti).
 - **Modalità quadro**: dopo qualche minuto senza tasti restano solo paesaggio e orologio, più scuri la sera.
   Un tasto qualsiasi riporta tutto. Il tempo (2, 5, 10, 30 minuti o spenta) si sceglie dal menu laterale.
