@@ -516,6 +516,8 @@ public class MainActivity extends Activity {
         recRow.addView(recLabel, rllp);
         HorizontalScrollView recScroll = new HorizontalScrollView(this);
         recScroll.setHorizontalScrollBarEnabled(false);
+        recScroll.setHorizontalFadingEdgeEnabled(true);
+        recScroll.setFadingEdgeLength(dp(28));
         recScroll.setOverScrollMode(View.OVER_SCROLL_NEVER);
         recScroll.setClipChildren(false);
         recScroll.setClipToPadding(false);
@@ -557,7 +559,8 @@ public class MainActivity extends Activity {
 
         cwScroll = new HorizontalScrollView(this);
         cwScroll.setHorizontalScrollBarEnabled(false);
-        cwScroll.setHorizontalFadingEdgeEnabled(false);
+        cwScroll.setHorizontalFadingEdgeEnabled(true);
+        cwScroll.setFadingEdgeLength(dp(36));
         cwScroll.setOverScrollMode(View.OVER_SCROLL_NEVER);
         cwScroll.setClipChildren(false);
         cwScroll.setClipToPadding(false);
@@ -605,10 +608,12 @@ public class MainActivity extends Activity {
         shadow(chLabel);
         LinearLayout.LayoutParams cll = new LinearLayout.LayoutParams(-2, -2);
         cll.leftMargin = dp(4);
-        cll.rightMargin = dp(4);
+        cll.rightMargin = dp(6);
         chRow.addView(chLabel, cll);
         HorizontalScrollView chScroll = new HorizontalScrollView(this);
         chScroll.setHorizontalScrollBarEnabled(false);
+        chScroll.setHorizontalFadingEdgeEnabled(true);   // il canale tagliato sfuma invece di toccare la scritta
+        chScroll.setFadingEdgeLength(dp(28));
         chScroll.setOverScrollMode(View.OVER_SCROLL_NEVER);
         chScroll.setClipChildren(false);
         chScroll.setClipToPadding(false);
