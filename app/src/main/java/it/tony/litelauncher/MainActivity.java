@@ -501,29 +501,36 @@ public class MainActivity extends Activity {
         });
         left.addView(time, new LinearLayout.LayoutParams(-2, -2));
 
-        // canali preferiti: riga compatta sotto l'orologio
-        chRow = new LinearLayout(this);
-        chRow.setOrientation(LinearLayout.HORIZONTAL);
-        chRow.setGravity(Gravity.CENTER_VERTICAL);
-        chRow.setClipChildren(false);
-        chRow.setVisibility(View.GONE);
-        HorizontalScrollView chScroll = new HorizontalScrollView(this);
-        chScroll.setHorizontalScrollBarEnabled(false);
-        chScroll.setOverScrollMode(View.OVER_SCROLL_NEVER);
-        chScroll.setClipChildren(false);
-        chScroll.setClipToPadding(false);
-        chScroll.setPadding(dp(6), dp(6), dp(12), dp(6));
-        chBox = new LinearLayout(this);
-        chBox.setOrientation(LinearLayout.HORIZONTAL);
-        chBox.setClipChildren(false);
-        chScroll.addView(chBox, new FrameLayout.LayoutParams(-2, -2));
-        FrameLayout chClip = new FrameLayout(this);
-        chClip.setClipChildren(true);
-        chClip.addView(chScroll, new FrameLayout.LayoutParams(-1, -2));
-        chRow.addView(chClip, new LinearLayout.LayoutParams(-1, -2));
-        LinearLayout.LayoutParams chlp = new LinearLayout.LayoutParams(-1, -2);
-        chlp.topMargin = dp(2);
-        left.addView(chRow, chlp);
+        // recenti: riga compatta sotto l'orologio
+        recRow = new LinearLayout(this);
+        recRow.setOrientation(LinearLayout.HORIZONTAL);
+        recRow.setGravity(Gravity.CENTER_VERTICAL);
+        recRow.setClipChildren(false);
+        recRow.setVisibility(View.GONE);
+        TextView recLabel = text(15, 0xF2FFFFFF);
+        recLabel.setText("Recenti");
+        shadow(recLabel);
+        LinearLayout.LayoutParams rllp = new LinearLayout.LayoutParams(-2, -2);
+        rllp.leftMargin = dp(4);
+        rllp.rightMargin = dp(4);
+        recRow.addView(recLabel, rllp);
+        HorizontalScrollView recScroll = new HorizontalScrollView(this);
+        recScroll.setHorizontalScrollBarEnabled(false);
+        recScroll.setOverScrollMode(View.OVER_SCROLL_NEVER);
+        recScroll.setClipChildren(false);
+        recScroll.setClipToPadding(false);
+        recScroll.setPadding(dp(8), dp(6), dp(12), dp(6));
+        recBox = new LinearLayout(this);
+        recBox.setOrientation(LinearLayout.HORIZONTAL);
+        recBox.setClipChildren(false);
+        recScroll.addView(recBox, new FrameLayout.LayoutParams(-2, -2));
+        FrameLayout recClip = new FrameLayout(this);
+        recClip.setClipChildren(true);
+        recClip.addView(recScroll, new FrameLayout.LayoutParams(-1, -2));
+        recRow.addView(recClip, new LinearLayout.LayoutParams(0, -2, 1));
+        LinearLayout.LayoutParams rrlp = new LinearLayout.LayoutParams(-1, -2);
+        rrlp.topMargin = dp(2);
+        left.addView(recRow, rrlp);
 
         // colonna destra: icone rotonde e, sotto, la fila "Continua a guardare"
         LinearLayout right = new LinearLayout(this);
@@ -573,37 +580,6 @@ public class MainActivity extends Activity {
 
         content.addView(new View(this), new LinearLayout.LayoutParams(-1, 0, 1));
 
-        // --- recenti: una riga compatta di pulsanti sopra i preferiti
-        recRow = new LinearLayout(this);
-        recRow.setOrientation(LinearLayout.HORIZONTAL);
-        recRow.setGravity(Gravity.CENTER_VERTICAL);
-        recRow.setClipChildren(false);
-        recRow.setVisibility(View.GONE);
-        TextView recLabel = text(15, 0xF2FFFFFF);
-        recLabel.setText("Recenti");
-        shadow(recLabel);
-        LinearLayout.LayoutParams rllp = new LinearLayout.LayoutParams(-2, -2);
-        rllp.leftMargin = dp(4);
-        rllp.rightMargin = dp(4);
-        recRow.addView(recLabel, rllp);
-        HorizontalScrollView recScroll = new HorizontalScrollView(this);
-        recScroll.setHorizontalScrollBarEnabled(false);
-        recScroll.setOverScrollMode(View.OVER_SCROLL_NEVER);
-        recScroll.setClipChildren(false);
-        recScroll.setClipToPadding(false);
-        recScroll.setPadding(dp(8), dp(6), dp(8), dp(6));
-        recBox = new LinearLayout(this);
-        recBox.setOrientation(LinearLayout.HORIZONTAL);
-        recBox.setClipChildren(false);
-        recScroll.addView(recBox, new FrameLayout.LayoutParams(-2, -2));
-        FrameLayout recClip = new FrameLayout(this);
-        recClip.setClipChildren(true);
-        recClip.addView(recScroll, new FrameLayout.LayoutParams(-1, -2));
-        recRow.addView(recClip, new LinearLayout.LayoutParams(0, -2, 1));
-        LinearLayout.LayoutParams rrlp = new LinearLayout.LayoutParams(-1, -2);
-        rrlp.bottomMargin = dp(8);
-        content.addView(recRow, rrlp);
-
         // --- preferiti
         favLabel = text(15, 0xF2FFFFFF);
         favLabel.setText("Preferiti");
@@ -618,12 +594,44 @@ public class MainActivity extends Activity {
         favBox.setClipChildren(false);
         content.addView(favBox, new LinearLayout.LayoutParams(-1, -2));
 
+        // --- canali preferiti: riga compatta sotto i preferiti
+        chRow = new LinearLayout(this);
+        chRow.setOrientation(LinearLayout.HORIZONTAL);
+        chRow.setGravity(Gravity.CENTER_VERTICAL);
+        chRow.setClipChildren(false);
+        chRow.setVisibility(View.GONE);
+        TextView chLabel = text(15, 0xF2FFFFFF);
+        chLabel.setText("Canali");
+        shadow(chLabel);
+        LinearLayout.LayoutParams cll = new LinearLayout.LayoutParams(-2, -2);
+        cll.leftMargin = dp(4);
+        cll.rightMargin = dp(4);
+        chRow.addView(chLabel, cll);
+        HorizontalScrollView chScroll = new HorizontalScrollView(this);
+        chScroll.setHorizontalScrollBarEnabled(false);
+        chScroll.setOverScrollMode(View.OVER_SCROLL_NEVER);
+        chScroll.setClipChildren(false);
+        chScroll.setClipToPadding(false);
+        chScroll.setPadding(dp(8), dp(5), dp(8), dp(5));
+        chBox = new LinearLayout(this);
+        chBox.setOrientation(LinearLayout.HORIZONTAL);
+        chBox.setClipChildren(false);
+        chScroll.addView(chBox, new FrameLayout.LayoutParams(-2, -2));
+        FrameLayout chClip = new FrameLayout(this);
+        chClip.setClipChildren(true);
+        chClip.addView(chScroll, new FrameLayout.LayoutParams(-1, -2));
+        chRow.addView(chClip, new LinearLayout.LayoutParams(0, -2, 1));
+        LinearLayout.LayoutParams chlp = new LinearLayout.LayoutParams(-1, -2);
+        chlp.topMargin = dp(8);
+        content.addView(chRow, chlp);
+
+
         // --- dock delle cartelle
         foldersBox = new LinearLayout(this);
         foldersBox.setOrientation(LinearLayout.HORIZONTAL);
         foldersBox.setClipChildren(false);
         LinearLayout.LayoutParams dlp = new LinearLayout.LayoutParams(-1, dp(74));
-        dlp.topMargin = dp(24);
+        dlp.topMargin = dp(18);
         content.addView(foldersBox, dlp);
 
         // --- modalità quadro: data e orologio grande al centro, sopra il paesaggio
@@ -1995,8 +2003,6 @@ public class MainActivity extends Activity {
         chBox.removeAllViews();
         boolean vis = !show.isEmpty();
         chRow.setVisibility(vis ? View.VISIBLE : View.GONE);
-        // con la riga dei canali l'orologio si rimpicciolisce per fare spazio
-        if (clockView != null) clockView.setTextSize(TypedValue.COMPLEX_UNIT_SP, vis ? 104 : 150);
         View toFocus = null;
         for (int i = 0; i < show.size(); i++) {
             View chip = channelChip(show.get(i));
@@ -2174,11 +2180,13 @@ public class MainActivity extends Activity {
         muteTicks(300);
         recBox.removeAllViews();
         recRow.setVisibility(list.isEmpty() ? View.GONE : View.VISIBLE);
+        // con la riga dei recenti sotto, l'orologio si rimpicciolisce per fare spazio
+        if (clockView != null) clockView.setTextSize(TypedValue.COMPLEX_UNIT_SP, list.isEmpty() ? 150 : 104);
         View toFocus = null;
         for (int i = 0; i < list.size(); i++) {
             View chip = recentChip(list.get(i));
-            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-2, dp(42));
-            if (i > 0) lp.leftMargin = dp(12);
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-2, dp(38));
+            if (i > 0) lp.leftMargin = dp(10);
             recBox.addView(chip, lp);
             if (list.get(i).pkg.equals(focused)) toFocus = chip;
         }
@@ -2192,7 +2200,7 @@ public class MainActivity extends Activity {
         chip.setOrientation(LinearLayout.HORIZONTAL);
         chip.setGravity(Gravity.CENTER_VERTICAL);
         chip.setPadding(dp(10), 0, dp(14), 0);
-        styleGlass(chip, dp(21), 0x141824, false);
+        styleGlass(chip, dp(19), 0x141824, false);
         chip.setTag(a.pkg);
         chip.setContentDescription(a.label);
 
@@ -2713,7 +2721,7 @@ public class MainActivity extends Activity {
 
         drawerSection("Canali TV");
         final int chIdx = i;
-        drawerRow(i++, "📺", "Riga Canali", chOn ? "Attiva · sotto l'orologio" : "Spenta", () -> {
+        drawerRow(i++, "📺", "Riga Canali", chOn ? "Attiva · sotto i Preferiti" : "Spenta", () -> {
             chOn = !chOn;
             prefs.edit().putBoolean("ch_on", chOn).apply();
             loadChannels();
