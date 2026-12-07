@@ -566,7 +566,6 @@ public class MainActivity extends Activity {
         cwClip.addView(cwScroll, new FrameLayout.LayoutParams(-1, -2));
         right.addView(cwClip, new LinearLayout.LayoutParams(-1, -2));
 
-        icons.addView(roundBtn(iconText("📺", 20), v -> launchTv()));
         icons.addView(roundBtn(iconText("☰", 22), v -> showAllApps()));
         icons.addView(roundBtn(iconGlyph(false), v -> powerOff()));
         icons.addView(roundBtn(iconGlyph(true), v -> restart()));
@@ -1950,10 +1949,13 @@ public class MainActivity extends Activity {
     /** I canali scelti (id); la prima volta i primi sette per numero (Rai 1 … La7). */
     private List<Long> chosenChannels() {
         List<Long> out = new ArrayList<>();
-        String raw = prefs.getString("ch_favs", null);
+        String raw = prefs.getString("ch_favs2", null);
         if (raw == null) {
+            // primi canali con numero "pieno" (1, 2, 3…), uno per numero: niente sottocanali tipo 1-1
+            Set<Integer> seen = new HashSet<>();
             for (Channels.Channel c : allChannels) {
-                if (c.sortKey >= 1 && c.sortKey <= 9 && out.size() < 7) out.add(c.id);
+                if (!c.number.matches("\\d+") || c.sortKey < 1 || c.sortKey > 9) continue;
+                if (seen.add(c.sortKey) && out.size() < 7) out.add(c.id);
             }
             if (!out.isEmpty()) saveChosen(out);
             return out;
@@ -1968,7 +1970,7 @@ public class MainActivity extends Activity {
     }
 
     private void saveChosen(List<Long> ids) {
-        prefs.edit().putString("ch_favs", android.text.TextUtils.join(",", ids)).apply();
+        prefs.edit().putString("ch_favs2", android.text.TextUtils.join(",", ids)).apply();
     }
 
     private Channels.Channel channelById(long id) {

@@ -101,7 +101,7 @@ final class Effects {
             night = isNight;
             switch (s) {
                 case WINTER:
-                    n = 90;
+                    n = 55;
                     break;
                 case SPRING:
                     n = 26;
@@ -128,7 +128,7 @@ final class Effects {
         void setRunning(boolean r) {
             running = r;
             last = 0;
-            if (r) postInvalidateOnAnimation();
+            if (r) invalidate();
         }
 
         private void seed(int i, boolean anywhere) {
@@ -176,7 +176,7 @@ final class Effects {
                 float x = px[i] * w, y = py[i] * h;
                 if (season == WINTER) {
                     paint.setColor(Color.argb((int) (120 + 110 * (ps[i] - 0.4f)), 255, 255, 255));
-                    c.drawCircle(x, y, (1.2f + ps[i] * 2.4f) * unit, paint);
+                    c.drawCircle(x, y, (1.4f + ps[i] * 2.6f) * unit, paint);
                 } else {
                     boolean leaf = season == AUTUMN;
                     int[] cols = leaf ? new int[]{0xE6D9622B, 0xE6E89A2E, 0xE6B5452A, 0xE6C97B22}
@@ -192,7 +192,8 @@ final class Effects {
                     c.restore();
                 }
             }
-            if (running) postInvalidateOnAnimation();
+            // 25 fotogrammi al secondo bastano per la neve e lasciano respirare il processore del TV
+            if (running) postInvalidateDelayed(40);
         }
     }
 
